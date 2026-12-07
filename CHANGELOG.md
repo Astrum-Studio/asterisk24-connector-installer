@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+- **Native: ffmpeg is installed with the connector** (apt / dnf / yum; best-effort — a failure only prints a warning and the manual command). Without ffmpeg the connector skips wav→mp3 conversion of recordings.
+- `connectorctl doctor`: new ffmpeg check — a **warning** (not a failure) with an install hint, because conversion is a per-portal option (`recording_convert_mp3`).
+- Existing native installs: `sudo apt-get install -y ffmpeg` (or `dnf install ffmpeg`); `doctor` shows the exact command. `connectorctl update` does not install packages.
+- README: what `connectorctl update` replaces and what stays with the user. Tests: `tests/test-ffmpeg.sh`.
+
 ## v1.0.8
 
 - `connectorctl update`: real updates for **native and docker** — `--check` (latest version + CHANGELOG, exit code 0/10/11), minor/patch within the current major by default, `--allow-major`, `--version vX.Y.Z` (including downgrade). Native: release binary + `SHA256SUMS` verification, atomic swap, previous version kept in `.rollback/`. Docker: `CONNECTOR_VERSION` in `.env`, `compose pull` + `up -d`.

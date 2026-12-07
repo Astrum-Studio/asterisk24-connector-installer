@@ -418,6 +418,48 @@ ensure_native_packages() {
   esac
 }
 
+# ffmpeg converts wav→mp3 for recordings (portal setting recording_convert_mp3). Without it the
+# connector skips conversion. Best-effort: never fails the install.
+ffmpeg_install_hint() {
+  case "$(detect_os_family)" in
+    debian) printf 'apt-get install -y ffmpeg' ;;
+    fedora) printf 'dnf install -y ffmpeg-free  (или ffmpeg из RPM Fusion)' ;;
+    rhel|amzn) printf 'dnf install -y ffmpeg  (нужен EPEL + RPM Fusion; либо статическая сборка в /usr/local/bin)' ;;
+    *) printf 'установите ffmpeg пакетным менеджером' ;;
+  esac
+}
+
+ensure_ffmpeg() {
+  if command -v ffmpeg >/dev/null 2>&1; then
+    log_ok "ffmpeg найден: $(command -v ffmpeg)"
+    return 0
+  fi
+  log_info "Устанавливаю ffmpeg (конвертация записей в mp3)…"
+  case "$(detect_os_family)" in
+    debian)
+      ${SUDO:-} apt-get update -qq >/dev/null 2>&1 || true
+      ${SUDO:-} env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq ffmpeg >/dev/null 2>&1 || true
+      ;;
+    fedora)
+      ${SUDO:-} dnf -y install ffmpeg-free >/dev/null 2>&1 || ${SUDO:-} dnf -y install ffmpeg >/dev/null 2>&1 || true
+      ;;
+    rhel|amzn)
+      if command -v dnf >/dev/null 2>&1; then
+        ${SUDO:-} dnf -y install ffmpeg >/dev/null 2>&1 || true
+      else
+        ${SUDO:-} yum -y install ffmpeg >/dev/null 2>&1 || true
+      fi
+      ;;
+  esac
+  if command -v ffmpeg >/dev/null 2>&1; then
+    log_ok "ffmpeg установлен"
+  else
+    log_warn "ffmpeg не установлен — конвертация записей в mp3 будет пропущена"
+    log_info "Установите вручную: $(ffmpeg_install_hint)"
+  fi
+  return 0
+}
+
 port_in_use() {
   local port="$1"
   if command -v ss >/dev/null 2>&1; then
