@@ -105,3 +105,15 @@ Healthcheck (docker): heartbeat `/tmp/connector-workday.heartbeat`, `--max-age 1
   Повторная установка (`install-native.sh` / `connectorctl update --source`) создаёт юнит сама.
 
 Тесты: `bash tests/test-workday.sh`.
+
+## Общее состояние воркеров (конвертированные записи)
+
+В docker `worker-recording` (wav→mp3) и `worker-outbox` (отправка) — разные контейнеры с `read_only` и своим `/tmp`.
+Поэтому mp3 пишется в общий именованный том `connector-state` (`/var/lib/connector-state`, переменная
+`CONNECTOR_STATE_DIR` задана в `docker-compose.yml`); каталог записей остаётся только для чтения. Владельца тома
+(uid 1000, настраивается `CONNECTOR_UID`) выставляет одноразовый сервис `state-init`. Править ничего не нужно:
+`docker compose up -d` (или `connectorctl update`) создаст том. Свои монтирования (ffmpeg, записи) держите в
+`docker-compose.override.yml` — они совместимы с основным файлом.
+Native: оба юнита используют `StateDirectory=connector` (`/var/lib/connector`), отдельных настроек не требуется.
+
+Тесты: `bash tests/test-state-volume.sh`.

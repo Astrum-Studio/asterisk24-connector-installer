@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+- **Fix (docker): recordings were lost — `Recording is not ready: /tmp/<name>.mp3`.** `worker-recording` converts wav→mp3 and `worker-outbox` uploads it, but they are separate read-only containers with private `/tmp`. Now both mount the named volume `connector-state` (`/var/lib/connector-state`, `CONNECTOR_STATE_DIR`); the recordings directory stays `:ro`. A one-shot `state-init` service (busybox) sets the owner (`CONNECTOR_UID`, default 1000).
+- **Migration:** nothing manual. `connectorctl update` replaces `docker-compose.yml`, `docker compose up -d --remove-orphans` creates the volume and runs `state-init`. Local mounts in `docker-compose.override.yml` (ffmpeg, extra recordings) keep working. Recordings that failed before the fix are re-sent only if their outbox events are still pending.
+- Native: not affected — both units use `StateDirectory=connector` (shared `/var/lib/connector`, `STATE_DIRECTORY` is set by systemd); covered by a test.
+- Update health-check ignores finished one-shot containers (exit 0). Tests: `tests/test-state-volume.sh`.
+
 ## v1.0.8
 
 - `connectorctl update`: real updates for **native and docker** — `--check` (latest version + CHANGELOG, exit code 0/10/11), minor/patch within the current major by default, `--allow-major`, `--version vX.Y.Z` (including downgrade). Native: release binary + `SHA256SUMS` verification, atomic swap, previous version kept in `.rollback/`. Docker: `CONNECTOR_VERSION` in `.env`, `compose pull` + `up -d`.
