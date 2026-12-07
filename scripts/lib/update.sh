@@ -227,6 +227,7 @@ upd_health_once() {
       [[ -n "${id}" ]] || continue
       state="$(docker inspect --format '{{.State.Status}}' "${id}" 2>/dev/null || true)"
       health="$(docker inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{end}}' "${id}" 2>/dev/null || true)"
+      [[ "${state}" == "exited" && "$(docker inspect --format "{{.State.ExitCode}}" "${id}" 2>/dev/null)" == "0" ]] && continue  # one-shot (state-init)
       [[ "${state}" == "running" ]] || return 1
       [[ "${health}" != "unhealthy" && "${health}" != "starting" ]] || return 1
     done < <(upd_dc ps -q 2>/dev/null)

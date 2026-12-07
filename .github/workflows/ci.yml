@@ -22,6 +22,8 @@ jobs:
         run: bash tests/test-update.sh
 
       - name: shellcheck (workday / connectorctl)
-        run: shellcheck -x -S warning scripts/connectorctl tests/test-workday.sh
+        run: shellcheck -x -S warning scripts/connectorctl tests/test-workday.sh tests/test-state-volume.sh
       - name: Workday worker tests
         run: bash tests/test-workday.sh
+      - name: Shared state volume tests
+        run: bash tests/test-state-volume.sh

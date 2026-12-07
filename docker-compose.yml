@@ -4,13 +4,24 @@ x-recordings-volume: &recordings-volume
 # Optional: custom connector.yaml (not required — redirect/workday are configured in the app UI).
 #   volumes: [ "./connector.yaml:/opt/connector/config/connector.yaml:ro" ]
 
+x-connector-env: &connector-env
+  RECORDINGS_DIR: /var/spool/asterisk/monitor
+  CONNECTOR_HOME: /opt/connector
+
+# Shared writable state (converted mp3): worker-recording writes, worker-outbox reads/uploads.
+# Containers are read_only with a private tmpfs /tmp, so mp3 must not live in /tmp.
+x-state-volume: &state-volume
+  connector-state:/var/lib/connector-state
+
+x-state-env: &state-env
+  <<: *connector-env
+  CONNECTOR_STATE_DIR: /var/lib/connector-state
+
 x-connector-image: &connector-image
   image: ghcr.io/astrum-studio/asterisk24-connector:${CONNECTOR_VERSION:?set CONNECTOR_VERSION in .env}
   env_file:
     - .env
-  environment:
-    RECORDINGS_DIR: /var/spool/asterisk/monitor
-    CONNECTOR_HOME: /opt/connector
+  environment: *connector-env
   extra_hosts:
     - "host.docker.internal:host-gateway"
   depends_on:
@@ -71,6 +82,14 @@ services:
 
   worker-outbox:
     <<: *connector-image
+    depends_on:
+      db:
+        condition: service_healthy
+      state-init:
+        condition: service_completed_successfully
+    environment: *state-env
+    volumes:
+      - *state-volume
     command: ["worker", "outbox"]
     healthcheck:
       <<: *worker-healthcheck
@@ -119,8 +138,15 @@ services:
 
   worker-recording:
     <<: *connector-image
+    depends_on:
+      db:
+        condition: service_healthy
+      state-init:
+        condition: service_completed_successfully
+    environment: *state-env
     volumes:
       - *recordings-volume
+      - *state-volume
     command: ["worker", "recording"]
     healthcheck:
       <<: *worker-healthcheck
@@ -134,6 +160,24 @@ services:
           "--max-age",
           "180",
         ]
+
+  # One-shot: make the shared state volume writable for the connector user (uid 1000).
+  # Named volumes are created root-owned; the connector containers run unprivileged and read-only.
+  state-init:
+    image: busybox:1.36
+    user: "0:0"
+    command: ["sh", "-c", "chown ${CONNECTOR_UID:-1000}:${CONNECTOR_UID:-1000} /var/lib/connector-state && chmod 0750 /var/lib/connector-state"]
+    volumes:
+      - *state-volume
+    restart: "no"
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - FOWNER
 
   db:
     image: postgres:16
@@ -156,3 +200,4 @@ services:
 
 volumes:
   postgres_data:
+  connector-state:
