@@ -59,6 +59,7 @@ require_root_or_sudo "native install"
 has_systemd || die "systemd required"
 arch_supported || die "Unsupported CPU arch: $(uname -m)" "Use linux/amd64 or arm64"
 ensure_native_packages
+ensure_ffmpeg
 
 TAG="v${VERSION#v}"
 ASSET="connector-linux-amd64.tar.gz"

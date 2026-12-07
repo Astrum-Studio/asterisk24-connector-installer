@@ -243,6 +243,14 @@ cmd_doctor() {
     fi
   fi
 
+  # 3b. ffmpeg (wav→mp3, настройка портала recording_convert_mp3: без ffmpeg конвертация пропускается)
+  if command -v ffmpeg >/dev/null 2>&1; then
+    d_ok "ffmpeg найден: $(command -v ffmpeg)"
+  else
+    d_warn "ffmpeg не найден — запись не конвертируется в mp3 (если recording_convert_mp3 включён в портале)"
+    d_hint "$(ffmpeg_install_hint)"
+  fi
+
   # 4. HTTP
   code="$(http_code "http://127.0.0.1:${port}/health")"
   [[ "${code}" == "200" ]] && d_ok "/health → 200" || { d_fail "/health → ${code}"; d_hint "connectorctl logs -n 100"; }

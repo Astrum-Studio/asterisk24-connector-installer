@@ -117,3 +117,19 @@ Healthcheck (docker): heartbeat `/tmp/connector-workday.heartbeat`, `--max-age 1
 Native: оба юнита используют `StateDirectory=connector` (`/var/lib/connector`), отдельных настроек не требуется.
 
 Тесты: `bash tests/test-state-volume.sh`.
+
+## Что делает `connectorctl update` с файлами
+
+**Docker.** Подменяется то, что приходит из релиза: `docker-compose.yml`, `scripts/`, `deploy/`, `install.sh`,
+`.env.example`, README/CHANGELOG установщика. В `.env` обновляются только `CONNECTOR_VERSION` и `CONNECTOR_IMAGE_TAG`.
+После смены `docker-compose.yml` выполняется `docker compose up -d --remove-orphans`.
+
+**За пользователем (не перезаписывается):** `.env` (секреты, порты, пути), `db.env`, данные в томах,
+`docker-compose.override.yml` — свои монтирования (ffmpeg, патчи, каталоги записей) и переопределения держите только
+там, правки в основном `docker-compose.yml` при обновлении будут потеряны.
+
+**Native.** Заменяются бинарник и `db/migrations`; `.env`, `config/` и `.install-meta` не трогаются. Пакеты ОС
+(включая ffmpeg) обновление не ставит: при установке ffmpeg ставится автоматически, на старых установках —
+`apt-get install -y ffmpeg` (`connectorctl doctor` подскажет команду).
+
+Тесты: `bash tests/test-ffmpeg.sh`.
