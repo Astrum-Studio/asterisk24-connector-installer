@@ -89,6 +89,7 @@ services:
         condition: service_completed_successfully
     environment: *state-env
     volumes:
+      - *recordings-volume
       - *state-volume
     command: ["worker", "outbox"]
     healthcheck:
